@@ -1,6 +1,8 @@
 # CloudFront distribution metrics live in us-east-1.
 
 resource "aws_cloudwatch_metric_alarm" "cloudfront_5xx" {
+  count = var.enable_cloudwatch_alarms ? 1 : 0
+
   # CloudFront standard metrics are published only in us-east-1.
   region = "us-east-1"
 
