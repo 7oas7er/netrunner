@@ -47,3 +47,9 @@ variable "access_logs_retention_days" {
     error_message = "access_logs_retention_days must be between 1 and 3650."
   }
 }
+
+variable "enable_cloudwatch_alarms" {
+  description = "Create CloudWatch metric alarms (CloudFront 5xx). Disable for stg to conserve the account free-alarm quota; keep enabled for prod."
+  type        = bool
+  default     = true
+}

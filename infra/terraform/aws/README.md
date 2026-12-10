@@ -41,7 +41,6 @@ Examples for `stg`:
 
 - `stg-netrunner-site-bucket`
 - `stg-netrunner-access-logs-bucket`
-- `stg-netrunner-site-5xx-alarm`
 - `stg-netrunner-github-deploy-role`
 - `stg-netrunner-site-oac`
 - `stg-netrunner-site-distribution` (CloudFront comment / `Name` tag)
@@ -81,8 +80,8 @@ Each env module creates a private `{env}-netrunner-access-logs-bucket` (SSE-S3, 
 
 ## CloudWatch alarms
 
-- Metric alarm (no SNS yet — visible in the CloudWatch console; Grafana remains the primary external monitor):
-  - CloudFront **5xxErrorRate** > 5% (us-east-1, Global dimension)
+- Metric alarm (module `enable_cloudwatch_alarms`, default `true`; **prod only** — stg sets `false` to free CloudWatch alarm quota; Grafana synthetics remain the primary stg monitor):
+  - CloudFront **5xxErrorRate** > 5% (us-east-1, Global dimension): `prod-netrunner-site-5xx-alarm`
 
 ## Cloudflare origin verify
 
