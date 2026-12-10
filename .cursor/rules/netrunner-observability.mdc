@@ -9,5 +9,6 @@ Platform Grafana pattern: `app-observability`.
 
 - Synthetic / dashboard label: `project=netrunner`
 - Dashboard JSON: `infra/terraform/grafana/dashboards/netrunner-prod.json` and `netrunner-stg.json` (generate via `scripts/generate-env-dashboards.py`)
+- CloudWatch panels: shared DS `cloudwatch-platform` (CloudFront `us-east-1`, `DistributionId` + `Region=Global`) — see ADR 0008
 - Folder title: **Netrunner**
 - Synthetics: site checks for stg + prod only (no API checks)

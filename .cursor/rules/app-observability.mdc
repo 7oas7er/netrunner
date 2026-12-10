@@ -6,13 +6,13 @@ alwaysApply: true
 # App platform — observability (Grafana first)
 
 - **Default**: Grafana Cloud Free. Do **not** add Checkly, Datadog, New Relic, or similar unless asked to replace Grafana.
-- **IaC**: app `infra/terraform/grafana/` for dashboards/synthetics/CloudWatch/GitHub DS. Shared Infinity + GitHub plugin: [`7oas7er/platform`](https://github.com/7oas7er/platform) `shared-obs`. Tokens only in gitignored tfvars or `GRAFANA_*` / related env vars.
+- **IaC**: app `infra/terraform/grafana/` for dashboards/synthetics/optional CloudWatch scrape/GitHub DS. Shared Infinity + CloudWatch DS (`cloudwatch-platform`) + GitHub plugin: [`7oas7er/platform`](https://github.com/7oas7er/platform) `shared-obs`. Tokens only in gitignored tfvars or `GRAFANA_*` / related env vars.
 - **Cloudflare** = DNS only at the app root. Pull edge analytics into Grafana via GraphQL (shared Infinity). Skip Cloudflare Alloy on Free unless Business/Enterprise.
 
 ## Pattern for a public web app
 
 1. **Synthetics (HTTP)** — prod + stg site URLs; critical API paths; labels `project`, `environment` (`prod`|`stg`), `kind` (`site`|`api`). Keep Free cheap (prod ~15m / ≤2 probes; stg ~30m / 1 probe).
-2. **CloudWatch scrape** — IAM role trusted by Grafana Labs `008923505280` with `sts:ExternalId` = stack `prometheus_user_id`. Scrape app services (e.g. `AWS/Lambda`, `AWS/CloudFront`); regions `eu-north-1` + `us-east-1` when CloudFront is involved. Tag resources; label `project=<app>`. Org RCP must exempt Grafana or AssumeRole fails.
+2. **CloudWatch panels (live)** — query shared DS UID `cloudwatch-platform` on demand (do not recreate in the app). Prefer this over Prometheus `aws_*` scrape series. Optional per-app Cloud Provider scrape (`enable_cloudwatch_scrape`) may remain until paused in gitignored tfvars after dashboards migrate. Org RCP must exempt Grafana Labs `008923505280` or AssumeRole fails.
 3. **Cloudflare edge (Free)** — shared Infinity (platform) → GraphQL: `httpRequestsAdaptiveGroups`, `firewallEventsAdaptive` table. Do **not** query `firewallEventsAdaptiveGroups` on Free. App sets `cloudflare_zone_tag` only.
 4. **GitHub Actions** — plugin installed by platform; app creates per-app GitHub DS + fine-grained PAT (Actions + Metadata read).
 5. **One app dashboard** — synthetics + CloudWatch + Cloudflare + GitHub CI; publish via stack service account.
