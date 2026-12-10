@@ -67,11 +67,11 @@ Two dashboards replace the old single overview:
 
 Top rows use **fixed relative ranges** (hour / day / week / month / year):
 
-- **Traffic (req/s) / Errors (% of requests)** — Cloudflare GraphQL Adaptive for ≤29d windows (`${__timeFrom}`/`${__timeTo}` so panel `timeFrom` is honored); Errors = Cloudflare `ratio { status4xx status5xx }` (`count(4xx|5xx) / count` per bucket) in one query, unit `percentunit`, no panel transforms (`scripts/probe-cloudflare-graphql.sh` checks the field on the zone). **Year panels use live CloudWatch** via `cloudwatch-platform` (`AWS/CloudFront` Requests → `m1/PERIOD(m1)` req/s; `4xxErrorRate` / `5xxErrorRate` Average %; `us-east-1`, dimensions `DistributionId` + `Region=Global`; Free Adaptive max span ≈ 4w2d)
-- **Latency** — CloudFront `OriginLatency` (live CloudWatch) + Cloudflare `avg.originResponseDurationMs` (Free does **not** expose edge TTFB)
-- Month window is `now-29d` with hourly buckets (`datetimeDay_ASC` is not a valid Adaptive orderBy; `now-30d` can exceed Free `maxDuration`)
+- **Traffic (req/s) / Errors (% of requests)** — Cloudflare GraphQL Adaptive for ≤29d windows (`${__timeFrom}`/`${__timeTo}` so panel `timeFrom` is honored); Errors = Cloudflare `ratio { status4xx status5xx }` (`count(4xx|5xx) / count` per bucket) in one query, unit `percentunit`, no panel transforms (`scripts/probe-cloudflare-graphql.sh` checks the field on the zone). **Year panels use live CloudWatch** via `cloudwatch-platform` (`AWS/CloudFront` Requests → `m1/PERIOD(m1)` req/s; `4xxErrorRate` / `5xxErrorRate` Average %; `us-east-1`, dimensions `DistributionId` + `Region=Global`; Adaptive max span ≈ 4w2d)
+- **Latency** — Infinity-only Cloudflare Adaptive: Edge TTFB + origin response duration (avg + P50/P95) for hour/day/week/month. No year latency panel (Adaptive ≤30d; CloudWatch `OriginLatency` stays empty without additional CloudFront metrics)
+- Month window is `now-29d` with hourly buckets (`datetimeDay_ASC` is not a valid Adaptive orderBy; `now-30d` can exceed Adaptive `maxDuration`)
 
-Below that: synthetics (env-scoped); Cloudflare volume / cache & bots / paths & firewall; GitHub CI. No dedicated CloudWatch dashboard section — year-window / OriginLatency series hit `cloudwatch-platform` on demand.
+Below that: synthetics (env-scoped); Cloudflare volume / cache & bots / paths & firewall; GitHub CI. No dedicated CloudWatch dashboard section — year traffic/errors hit `cloudwatch-platform` on demand.
 
 Infinity GraphQL panels must put the query in `url_options.body_graphql_query` (or `url_options.data`). A top-level `data` field is ignored by the backend parser, so Cloudflare gets an empty query, returns `null`, and Infinity surfaces a misleading “JSONata / paths” frame error. Fixed-window Infinity panels must use `${__timeFrom:date:iso}` / `${__timeTo:date:iso}` — not Grafana `${__from}` / `${__to}`, which follow the dashboard picker only.
 
@@ -100,5 +100,5 @@ AWS profile: `7oas7er`. Tokens may also be supplied via `GRAFANA_*` env vars whe
 - After dashboards use `cloudwatch-platform`, set `enable_cloudwatch_scrape = false` in `terraform.tfvars` and apply to remove the Cloud Provider AWS account + scrape jobs without deleting the IAM role (idle GMD cost). Default in code stays `true` until that tfvars change.
 - Set `enable_cloudflare_edge = false` to skip Cloudflare zoneTag dashboard wiring; `enable_github_ci = false` skips DS `github-netrunner`.
 - Live CloudWatch panels: CloudFront only (`us-east-1`); other AWS namespaces would use `eu-north-1` (none on these dashboards — static site, no Lambda).
-- Optional scrape keep-list (if left enabled): CloudFront Requests/5xxErrorRate/OriginLatency. No Lambda scrape.
+- Optional scrape keep-list (if left enabled): CloudFront Requests/5xxErrorRate/OriginLatency (dashboards no longer plot OriginLatency). No Lambda scrape.
 - Metrics-only for now — no CloudWatch Logs shipping into Grafana.

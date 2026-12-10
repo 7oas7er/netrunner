@@ -15,10 +15,11 @@ queries.
 
 ## Decision
 
-1. Dashboard generator panels that need CloudWatch (year traffic/errors, all
-   OriginLatency series) query UID **`cloudwatch-platform`** (AWS/CloudFront in
-   `us-east-1`, dimensions `DistributionId` + `Region=Global`, account
-   `877710816497`).
+1. Dashboard generator panels that need CloudWatch (year traffic/errors only)
+   query UID **`cloudwatch-platform`** (AWS/CloudFront in `us-east-1`,
+   dimensions `DistributionId` + `Region=Global`, account `877710816497`).
+   Latency panels are Infinity/Cloudflare Adaptive only (no CloudWatch
+   OriginLatency series).
 2. Keep `enable_cloudwatch_scrape` **default true in code** until Frank sets
    `enable_cloudwatch_scrape = false` in gitignored grafana `terraform.tfvars`
    and applies this root after the dashboards are published.
