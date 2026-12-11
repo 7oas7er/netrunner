@@ -23,8 +23,9 @@ sm_access_token = "glsm_..."
 # Grafana → Cloud Provider → AWS → Add account:
 # grafana_aws_external_id = "..."
 
-# Cloud Provider AWS account + CloudWatch scrape (default on). Set false to remove
-# scrape job without removing the IAM role.
+# Cloud Provider AWS account + CloudWatch scrape (default on in variables.tf).
+# After dashboards query shared live DS cloudwatch-platform, set false here and
+# apply to remove the scrape job without removing the IAM role (cuts idle GMD).
 # enable_cloudwatch_scrape = false
 
 # Cloudflare edge analytics via Infinity → GraphQL (Free plan; not the Business Alloy integration).

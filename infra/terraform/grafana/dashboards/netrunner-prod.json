@@ -501,7 +501,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Last year",
-      "description": "CloudFront request rate (prod-netrunner-site-distribution) via CloudWatch \u2192 Prometheus (PromQL rate \u2192 req/s). Cloudflare Adaptive Analytics on Free only retain ~30 days, so the year window uses CloudWatch.",
+      "description": "CloudFront request rate (prod-netrunner-site-distribution / E9AH3SZCYJGHX) via shared live CloudWatch DS `cloudwatch-platform` (Requests Sum \u2192 m1/PERIOD(m1) = req/s; us-east-1, Region=Global). Cloudflare Adaptive Analytics only retain ~30 days, so the year window uses CloudWatch.",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -510,8 +510,8 @@
       },
       "timeFrom": "now-365d",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
+        "type": "cloudwatch",
+        "uid": "cloudwatch-platform"
       },
       "fieldConfig": {
         "defaults": {
@@ -540,9 +540,51 @@
       },
       "targets": [
         {
+          "refId": "M1",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch-platform"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "id": "m1",
+          "namespace": "AWS/CloudFront",
+          "metricName": "Requests",
+          "dimensions": {
+            "DistributionId": [
+              "E9AH3SZCYJGHX"
+            ],
+            "Region": [
+              "Global"
+            ]
+          },
+          "statistic": "Sum",
+          "region": "us-east-1",
+          "accountId": "877710816497",
+          "period": "",
+          "matchExact": true,
+          "hide": true
+        },
+        {
           "refId": "A",
-          "expr": "sum(rate(aws_cloudfront_requests_sum{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"}[1h]))",
-          "legendFormat": "req/s"
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch-platform"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "id": "a",
+          "expression": "m1/PERIOD(m1)",
+          "label": "req/s",
+          "region": "default",
+          "namespace": "",
+          "metricName": "",
+          "dimensions": {},
+          "statistic": "Average",
+          "period": "",
+          "matchExact": true
         }
       ]
     },
@@ -1010,7 +1052,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "Last year",
-      "description": "CloudFront 4xx/5xx as % of requests (prod-netrunner-site-distribution). Year window uses CloudWatch (rates %, not request counts) because CF Free Adaptive max span is ~30d.",
+      "description": "CloudFront 4xx/5xx as % of requests (prod-netrunner-site-distribution / E9AH3SZCYJGHX). Year window uses shared live CloudWatch DS `cloudwatch-platform` (4xxErrorRate/5xxErrorRate Average %, us-east-1, Region=Global) because CF Adaptive max span is ~30d.",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -1019,8 +1061,8 @@
       },
       "timeFrom": "now-365d",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
+        "type": "cloudwatch",
+        "uid": "cloudwatch-platform"
       },
       "fieldConfig": {
         "defaults": {
@@ -1083,19 +1125,63 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "avg(aws_cloudfront_4xx_error_rate_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "4xx %"
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch-platform"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "id": "a",
+          "namespace": "AWS/CloudFront",
+          "metricName": "4xxErrorRate",
+          "dimensions": {
+            "DistributionId": [
+              "E9AH3SZCYJGHX"
+            ],
+            "Region": [
+              "Global"
+            ]
+          },
+          "statistic": "Average",
+          "region": "us-east-1",
+          "accountId": "877710816497",
+          "period": "",
+          "matchExact": true,
+          "label": "4xx %"
         },
         {
           "refId": "B",
-          "expr": "avg(aws_cloudfront_5xx_error_rate_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "5xx %"
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch-platform"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "id": "b",
+          "namespace": "AWS/CloudFront",
+          "metricName": "5xxErrorRate",
+          "dimensions": {
+            "DistributionId": [
+              "E9AH3SZCYJGHX"
+            ],
+            "Region": [
+              "Global"
+            ]
+          },
+          "statistic": "Average",
+          "region": "us-east-1",
+          "accountId": "877710816497",
+          "period": "",
+          "matchExact": true,
+          "label": "5xx %"
         }
       ]
     },
     {
       "type": "row",
-      "title": "Latency \u2014 CF OriginLatency + CF origin duration (no Free edge TTFB)",
+      "title": "Latency \u2014 CF edge TTFB + origin duration (Adaptive \u226430d)",
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -1109,7 +1195,7 @@
       "id": 14,
       "type": "timeseries",
       "title": "Last hour",
-      "description": "CloudFront OriginLatency (prod-netrunner-site-distribution) and Cloudflare avg.originResponseDurationMs (netrunner.7oas7er.com). Free plan does not expose edge TTFB.",
+      "description": "Cloudflare Adaptive latency for netrunner.7oas7er.com: Edge TTFB and origin response duration (avg + P50/P95) in datetimeMinute buckets. Fixed range now-1h; Adaptive max span \u2248 30d (no year panel).",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -1118,8 +1204,8 @@
       },
       "timeFrom": "now-1h",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Mixed --"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${infinity}"
       },
       "fieldConfig": {
         "defaults": {
@@ -1149,25 +1235,16 @@
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "avg(aws_cloudfront_origin_latency_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "CF OriginLatency"
-        },
-        {
-          "refId": "B",
           "type": "graphql",
           "source": "url",
           "format": "timeseries",
           "url": "https://api.cloudflare.com/client/v4/graphql",
           "url_options": {
             "method": "POST",
-            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeMinute_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeMinute }\n      }\n    }\n  }\n}",
+            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeMinute_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeMinute }\n      }\n    }\n  }\n}",
             "body_type": "graphql",
             "body_content_type": "application/json",
-            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeMinute_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeMinute }\n      }\n    }\n  }\n}"
+            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeMinute_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeMinute }\n      }\n    }\n  }\n}"
           },
           "parser": "backend",
           "root_selector": "data.viewer.zones.0.httpRequestsAdaptiveGroups",
@@ -1178,17 +1255,38 @@
               "type": "timestamp"
             },
             {
+              "selector": "avg.edgeTimeToFirstByteMs",
+              "text": "Edge TTFB avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP50",
+              "text": "Edge TTFB P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP95",
+              "text": "Edge TTFB P95",
+              "type": "number"
+            },
+            {
               "selector": "avg.originResponseDurationMs",
-              "text": "CF origin duration",
+              "text": "Origin duration avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP50",
+              "text": "Origin duration P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP95",
+              "text": "Origin duration P95",
               "type": "number"
             }
           ],
           "filters": [],
-          "data": "",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "${infinity}"
-          }
+          "data": ""
         }
       ]
     },
@@ -1196,7 +1294,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Last day",
-      "description": "CloudFront OriginLatency (prod-netrunner-site-distribution) and Cloudflare avg.originResponseDurationMs (netrunner.7oas7er.com). Free plan does not expose edge TTFB.",
+      "description": "Cloudflare Adaptive latency for netrunner.7oas7er.com: Edge TTFB and origin response duration (avg + P50/P95) in datetimeHour buckets. Fixed range now-1d; Adaptive max span \u2248 30d (no year panel).",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -1205,8 +1303,8 @@
       },
       "timeFrom": "now-1d",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Mixed --"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${infinity}"
       },
       "fieldConfig": {
         "defaults": {
@@ -1236,25 +1334,16 @@
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "avg(aws_cloudfront_origin_latency_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "CF OriginLatency"
-        },
-        {
-          "refId": "B",
           "type": "graphql",
           "source": "url",
           "format": "timeseries",
           "url": "https://api.cloudflare.com/client/v4/graphql",
           "url_options": {
             "method": "POST",
-            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}",
+            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}",
             "body_type": "graphql",
             "body_content_type": "application/json",
-            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}"
+            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}"
           },
           "parser": "backend",
           "root_selector": "data.viewer.zones.0.httpRequestsAdaptiveGroups",
@@ -1265,17 +1354,38 @@
               "type": "timestamp"
             },
             {
+              "selector": "avg.edgeTimeToFirstByteMs",
+              "text": "Edge TTFB avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP50",
+              "text": "Edge TTFB P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP95",
+              "text": "Edge TTFB P95",
+              "type": "number"
+            },
+            {
               "selector": "avg.originResponseDurationMs",
-              "text": "CF origin duration",
+              "text": "Origin duration avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP50",
+              "text": "Origin duration P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP95",
+              "text": "Origin duration P95",
               "type": "number"
             }
           ],
           "filters": [],
-          "data": "",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "${infinity}"
-          }
+          "data": ""
         }
       ]
     },
@@ -1283,7 +1393,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "Last week",
-      "description": "CloudFront OriginLatency (prod-netrunner-site-distribution) and Cloudflare avg.originResponseDurationMs (netrunner.7oas7er.com). Free plan does not expose edge TTFB.",
+      "description": "Cloudflare Adaptive latency for netrunner.7oas7er.com: Edge TTFB and origin response duration (avg + P50/P95) in datetimeHour buckets. Fixed range now-7d; Adaptive max span \u2248 30d (no year panel).",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -1292,8 +1402,8 @@
       },
       "timeFrom": "now-7d",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Mixed --"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${infinity}"
       },
       "fieldConfig": {
         "defaults": {
@@ -1323,25 +1433,16 @@
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "avg(aws_cloudfront_origin_latency_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "CF OriginLatency"
-        },
-        {
-          "refId": "B",
           "type": "graphql",
           "source": "url",
           "format": "timeseries",
           "url": "https://api.cloudflare.com/client/v4/graphql",
           "url_options": {
             "method": "POST",
-            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}",
+            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}",
             "body_type": "graphql",
             "body_content_type": "application/json",
-            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}"
+            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}"
           },
           "parser": "backend",
           "root_selector": "data.viewer.zones.0.httpRequestsAdaptiveGroups",
@@ -1352,17 +1453,38 @@
               "type": "timestamp"
             },
             {
+              "selector": "avg.edgeTimeToFirstByteMs",
+              "text": "Edge TTFB avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP50",
+              "text": "Edge TTFB P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP95",
+              "text": "Edge TTFB P95",
+              "type": "number"
+            },
+            {
               "selector": "avg.originResponseDurationMs",
-              "text": "CF origin duration",
+              "text": "Origin duration avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP50",
+              "text": "Origin duration P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP95",
+              "text": "Origin duration P95",
               "type": "number"
             }
           ],
           "filters": [],
-          "data": "",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "${infinity}"
-          }
+          "data": ""
         }
       ]
     },
@@ -1370,7 +1492,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "Last month",
-      "description": "CloudFront OriginLatency (prod-netrunner-site-distribution) and Cloudflare avg.originResponseDurationMs (netrunner.7oas7er.com). Free plan does not expose edge TTFB.",
+      "description": "Cloudflare Adaptive latency for netrunner.7oas7er.com: Edge TTFB and origin response duration (avg + P50/P95) in datetimeHour buckets. Fixed range now-29d; Adaptive max span \u2248 30d (no year panel).",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -1379,8 +1501,8 @@
       },
       "timeFrom": "now-29d",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Mixed --"
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${infinity}"
       },
       "fieldConfig": {
         "defaults": {
@@ -1410,25 +1532,16 @@
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "avg(aws_cloudfront_origin_latency_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "CF OriginLatency"
-        },
-        {
-          "refId": "B",
           "type": "graphql",
           "source": "url",
           "format": "timeseries",
           "url": "https://api.cloudflare.com/client/v4/graphql",
           "url_options": {
             "method": "POST",
-            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}",
+            "data": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}",
             "body_type": "graphql",
             "body_content_type": "application/json",
-            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          originResponseDurationMs\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}"
+            "body_graphql_query": "query {\n  viewer {\n    zones(filter: { zoneTag: \"${cf_zone}\" }) {\n      httpRequestsAdaptiveGroups(\n        limit: 2000\n        orderBy: [datetimeHour_ASC]\n        filter: {\n          datetime_geq: \"${__timeFrom:date:iso}\"\n          datetime_leq: \"${__timeTo:date:iso}\"\n          clientRequestHTTPHost: \"netrunner.7oas7er.com\"\n        }\n      ) {\n        count\n        avg {\n          edgeTimeToFirstByteMs\n          originResponseDurationMs\n        }\n        quantiles {\n          edgeTimeToFirstByteMsP50\n          edgeTimeToFirstByteMsP95\n          originResponseDurationMsP50\n          originResponseDurationMsP95\n        }\n        dimensions { datetimeHour }\n      }\n    }\n  }\n}"
           },
           "parser": "backend",
           "root_selector": "data.viewer.zones.0.httpRequestsAdaptiveGroups",
@@ -1439,70 +1552,38 @@
               "type": "timestamp"
             },
             {
+              "selector": "avg.edgeTimeToFirstByteMs",
+              "text": "Edge TTFB avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP50",
+              "text": "Edge TTFB P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.edgeTimeToFirstByteMsP95",
+              "text": "Edge TTFB P95",
+              "type": "number"
+            },
+            {
               "selector": "avg.originResponseDurationMs",
-              "text": "CF origin duration",
+              "text": "Origin duration avg",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP50",
+              "text": "Origin duration P50",
+              "type": "number"
+            },
+            {
+              "selector": "quantiles.originResponseDurationMsP95",
+              "text": "Origin duration P95",
               "type": "number"
             }
           ],
           "filters": [],
-          "data": "",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "${infinity}"
-          }
-        }
-      ]
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "Last year",
-      "description": "CloudFront OriginLatency (prod-netrunner-site-distribution). Cloudflare edge TTFB is not available on Free Adaptive Analytics; year window is CloudWatch-only.",
-      "gridPos": {
-        "h": 4,
-        "w": 8,
-        "x": 8,
-        "y": 23
-      },
-      "timeFrom": "now-365d",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 80,
-            "spanNulls": false,
-            "showPoints": "never",
-            "barAlignment": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "avg(aws_cloudfront_origin_latency_average{project=\"netrunner\", Name=\"prod-netrunner-site-distribution\"})",
-          "legendFormat": "CF OriginLatency"
+          "data": ""
         }
       ]
     },
@@ -1515,11 +1596,11 @@
         "x": 0,
         "y": 27
       },
-      "id": 19,
+      "id": 18,
       "collapsed": false
     },
     {
-      "id": 20,
+      "id": 19,
       "type": "stat",
       "title": "prod site",
       "description": "Average probe_success for netrunner-prod-site",
@@ -1579,7 +1660,7 @@
       ]
     },
     {
-      "id": 21,
+      "id": 20,
       "type": "timeseries",
       "title": "Probe success",
       "gridPos": {
@@ -1627,7 +1708,7 @@
       ]
     },
     {
-      "id": 22,
+      "id": 21,
       "type": "timeseries",
       "title": "Probe duration",
       "gridPos": {
@@ -1673,7 +1754,7 @@
       ]
     },
     {
-      "id": 23,
+      "id": 22,
       "type": "timeseries",
       "title": "HTTP status code",
       "gridPos": {
@@ -1719,7 +1800,7 @@
       ]
     },
     {
-      "id": 24,
+      "id": 23,
       "type": "timeseries",
       "title": "HTTP phase latency",
       "description": "DNS / connect / TLS / processing / transfer",
@@ -1770,7 +1851,7 @@
       ]
     },
     {
-      "id": 25,
+      "id": 24,
       "type": "logs",
       "title": "Synthetic check logs",
       "description": "Loki logs from Synthetic Monitoring agents for this environment",
@@ -1811,11 +1892,11 @@
         "x": 0,
         "y": 36
       },
-      "id": 26,
+      "id": 25,
       "collapsed": false
     },
     {
-      "id": 27,
+      "id": 26,
       "type": "timeseries",
       "title": "Bandwidth",
       "description": "sum.edgeResponseBytes for netrunner.7oas7er.com (eyeball traffic).",
@@ -1888,7 +1969,7 @@
       ]
     },
     {
-      "id": 28,
+      "id": 27,
       "type": "timeseries",
       "title": "Visits",
       "description": "sum.visits for netrunner.7oas7er.com (Cloudflare visit = page view with external/direct referrer).",
@@ -1961,7 +2042,7 @@
       ]
     },
     {
-      "id": 29,
+      "id": 28,
       "type": "table",
       "title": "Status mix",
       "description": "edgeResponseStatus totals for netrunner.7oas7er.com in the dashboard range.",
@@ -2024,11 +2105,11 @@
         "x": 0,
         "y": 41
       },
-      "id": 30,
+      "id": 29,
       "collapsed": false
     },
     {
-      "id": 31,
+      "id": 30,
       "type": "table",
       "title": "Cache status",
       "description": "cacheStatus breakdown for netrunner.7oas7er.com (HIT/MISS/EXPIRED/\u2026).",
@@ -2088,7 +2169,7 @@
       ]
     },
     {
-      "id": 32,
+      "id": 31,
       "type": "table",
       "title": "Verified bots",
       "description": "verifiedBotCategory for netrunner.7oas7er.com (empty = unverified / human-ish).",
@@ -2143,7 +2224,7 @@
       ]
     },
     {
-      "id": 33,
+      "id": 32,
       "type": "table",
       "title": "Countries",
       "description": "Top clientCountryName for netrunner.7oas7er.com.",
@@ -2206,11 +2287,11 @@
         "x": 0,
         "y": 46
       },
-      "id": 34,
+      "id": 33,
       "collapsed": false
     },
     {
-      "id": 35,
+      "id": 34,
       "type": "table",
       "title": "Top paths",
       "description": "Top clientRequestPath + method for netrunner.7oas7er.com.",
@@ -2275,7 +2356,7 @@
       ]
     },
     {
-      "id": 36,
+      "id": 35,
       "type": "table",
       "title": "Firewall events",
       "description": "firewallEventsAdaptive for netrunner.7oas7er.com (may be empty when no WAF/firewall matches). Free plan: event rows only; aggregated firewall groups are unavailable.",
@@ -2368,11 +2449,11 @@
         "x": 0,
         "y": 55
       },
-      "id": 37,
+      "id": 36,
       "collapsed": false
     },
     {
-      "id": 38,
+      "id": 37,
       "type": "table",
       "title": "Deploy workflow runs",
       "description": "Workflow_Runs for deploy-netrunner.yml.",
@@ -2402,7 +2483,7 @@
       ]
     },
     {
-      "id": 39,
+      "id": 38,
       "type": "table",
       "title": "Terraform plan workflow runs",
       "description": "Workflow_Runs for terraform-plan.yml.",
@@ -2432,7 +2513,7 @@
       ]
     },
     {
-      "id": 40,
+      "id": 39,
       "type": "table",
       "title": "Deploy workflow usage",
       "description": "Workflow_Usage for deploy-netrunner.yml.",
@@ -2462,7 +2543,7 @@
       ]
     },
     {
-      "id": 41,
+      "id": 40,
       "type": "table",
       "title": "Terraform plan workflow usage",
       "description": "Workflow_Usage for terraform-plan.yml.",

@@ -21,13 +21,13 @@ Full platform write-up: [platform docs/architecture.md](https://github.com/7oas7
 | `netrunner/` | Static catalog |
 | `infra/terraform/aws/` | S3, CloudFront, OIDC deploy/plan |
 | `infra/terraform/cloudflare/` | **DNS only** for Netrunner hosts |
-| `infra/terraform/grafana/` | Folder, dashboard, synthetics, CloudWatch scrape, GitHub DS |
+| `infra/terraform/grafana/` | Folder, dashboard, synthetics, optional CloudWatch scrape, GitHub DS |
 | `.github/workflows/` | Tests, deploy, terraform plan (never apply) |
 
 ## What platform owns (do not recreate here)
 
 - Zone rulesets: origin-verify, cache, SSL (and any Netrunner host rules)
-- Shared Infinity DS `infinity-cloudflare` and GitHub catalog **plugin**
+- Shared Infinity DS `infinity-cloudflare`, CloudWatch DS `cloudwatch-platform`, and GitHub catalog **plugin**
 
 ## Traffic path
 
