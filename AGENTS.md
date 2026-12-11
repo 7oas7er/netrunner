@@ -28,6 +28,12 @@ Instructions for Cursor (and similar) agents working in this repo. Platform rule
 - Apply locally with `AWS_PROFILE=7oas7er` when Frank asks.
 - Never commit `.tfstate`, `terraform.tfvars`, API tokens, or AWS keys.
 
+## Cost guardrail
+
+- Single source of truth: [`7oas7er/platform` `docs/cost-guardrail.md`](https://github.com/7oas7er/platform/blob/main/docs/cost-guardrail.md) (do not hard-code the target here).
+- Overruns have come from polling/scrape jobs, per-env alarms (CloudWatch free-tier alarm limit), and always-on resources added without a cost estimate.
+- Any request that could push cost past that target: raise the concern and propose a cheaper option **before** implementing — even when the request asks for it.
+
 ## Definition of done (checklist)
 
 Before considering a task finished:
@@ -41,6 +47,7 @@ Before considering a task finished:
 7. [ ] If `netrunner/` JS changed: expect CodeQL on the PR (`docs/codeql.md`); fix real findings, don’t blanket-suppress.
 8. [ ] If asked for a PR: target **`staging`** unless Frank asked for a promote-to-`main` PR.
 9. [ ] Docs updated when behavior or operator steps change.
+10. [ ] Infra or monitoring change (alarms, CloudWatch/Grafana scrapes or polling, Lambda, Bedrock, always-on resources): PR description states estimated monthly cost, free-tier impact, and cheaper alternative considered; if it could exceed the [cost guardrail](https://github.com/7oas7er/platform/blob/main/docs/cost-guardrail.md) target, concern + cheaper option were raised **before** implementing.
 
 ## Explicit non-goals (unless Frank overrides in writing)
 

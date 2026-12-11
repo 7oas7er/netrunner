@@ -8,10 +8,12 @@ Outputs:
   infra/terraform/grafana/dashboards/netrunner-prod.json
   infra/terraform/grafana/dashboards/netrunner-stg.json
 
-Cloudflare Free Adaptive Analytics limits (verified against the zone):
+Cloudflare Adaptive Analytics limits (zone 7oas7er.com is Pro; verified):
   - max query span ~30d (4w2d); no datetimeDay_ASC enum
-  - edgeTimeToFirstByteMs not entitled; use avg.originResponseDurationMs
-  - year windows use CloudWatch/Prometheus instead of Cloudflare GraphQL
+  - edgeTimeToFirstByteMs + originResponseDurationMs entitled (avg and P50/P95)
+  - year traffic/errors use live CloudWatch (shared DS uid cloudwatch-platform);
+    latency has no year panel (Adaptive only ≤30d; CW OriginLatency empty without
+    additional CloudFront metrics)
 
 Infinity fixed-window panels MUST use ${__timeFrom}/${__timeTo} (backend macros that
 honor panel timeFrom). Do NOT use Grafana ${__from}/${__to} — those follow the
@@ -21,13 +23,14 @@ Traffic y-axis is request rate (req/s), not absolute bucket counts, so Last hour
 day / week / month share a comparable scale:
   CF Adaptive:  req/s = count / bucket_seconds
                 datetimeMinute → /60 ; datetimeHour → /3600
-  CloudWatch year: sum(rate(aws_cloudfront_requests_sum{…}[1h]))  # Prom rate = /s
+  CloudWatch year: AWS/CloudFront Requests Sum → Metric Math m1/PERIOD(m1) = req/s
+                   (shared DS cloudwatch-platform; us-east-1; Region=Global)
 
 Errors y-axis is % of total requests (0–100%), not absolute 4xx/5xx counts:
   CF Adaptive:  one query per panel; Cloudflare computes per time bucket
                 ratio.status4xx = count(4xx) / count   (0–1; same for 5xx)
                 plotted as-is with unit percentunit — no panel transforms.
-  CloudWatch year: avg(aws_cloudfront_{4,5}xx_error_rate_average{…})  # already 0–100
+  CloudWatch year: AWS/CloudFront {4,5}xxErrorRate Average (already 0–100)
 
 Do NOT split total / 4xx / 5xx into separate queries joined with joinByField +
 calculateField. The join adds a `name=<refId>` label to every joined field, so
@@ -43,7 +46,13 @@ from pathlib import Path
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "dashboards"
 
-# source: "cf" = Infinity GraphQL; "cw" = CloudWatch via Prometheus (CF Free retention)
+# Shared live CloudWatch DS (7oas7er/platform shared-obs; ADR 0004 there).
+CW_DS_UID = "cloudwatch-platform"
+CW_DS = {"type": "cloudwatch", "uid": CW_DS_UID}
+CW_ACCOUNT_ID = "877710816497"
+CW_CF_REGION = "us-east-1"  # CloudFront standard metrics only publish here
+
+# source: "cf" = Infinity GraphQL; "cw" = live CloudWatch (year traffic/errors)
 # bucket_seconds: CF Adaptive group width — used to convert count → req/s.
 WINDOWS = [
     {
@@ -71,7 +80,7 @@ WINDOWS = [
         "bucket_seconds": 3600,
     },
     {
-        # CF Free maxDuration ≈ 30d inclusive; use 29d so bounds stay under the cap.
+        # Adaptive maxDuration ≈ 30d inclusive; use 29d so bounds stay under the cap.
         # Label stays "Last month".
         "title": "Last month",
         "time_from": "now-29d",
@@ -90,8 +99,12 @@ WINDOWS = [
     },
 ]
 
+# Latency is Adaptive-only (no year / CloudWatch OriginLatency panel).
+LATENCY_WINDOWS = [w for w in WINDOWS if w["source"] == "cf"]
+
 # Traffic / errors / latency: half prior height (7→4), twice prior width (4→8).
-# 3 panels per row (24-wide grid); 5 windows → 2 rows (3 + 2).
+# 3 panels per row (24-wide grid); traffic/errors 5 windows → 2 rows (3 + 2);
+# latency 4 windows → 2 rows (3 + 1).
 METRIC_PANEL_H = 4
 METRIC_PANEL_W = 8
 METRIC_PANELS_PER_ROW = 3
@@ -107,8 +120,9 @@ def metric_grid_pos(index: int, y_start: int) -> dict:
     }
 
 
-def metric_section_height() -> int:
-    rows = (len(WINDOWS) + METRIC_PANELS_PER_ROW - 1) // METRIC_PANELS_PER_ROW
+def metric_section_height(windows: list[dict] | None = None) -> int:
+    wins = WINDOWS if windows is None else windows
+    rows = (len(wins) + METRIC_PANELS_PER_ROW - 1) // METRIC_PANELS_PER_ROW
     return rows * METRIC_PANEL_H
 
 ENVS = {
@@ -119,6 +133,8 @@ ENVS = {
         "host": "netrunner.7oas7er.com",
         "probe_job": "netrunner-prod-site",
         "cf_name": "prod-netrunner-site-distribution",
+        # From aws_cloudfront_distribution.site (CI plan refresh / state).
+        "cf_distribution_id": "E9AH3SZCYJGHX",
     },
     "stg": {
         "uid": "netrunner-stg",
@@ -127,8 +143,79 @@ ENVS = {
         "host": "netrunner-stg.7oas7er.com",
         "probe_job": "netrunner-stg-site",
         "cf_name": "stg-netrunner-site-distribution",
+        "cf_distribution_id": "E30SUIIG3ILPBT",
     },
 }
+
+
+def cw_cf_dimensions(distribution_id: str) -> dict:
+    """CloudFront metrics require DistributionId + Region=Global."""
+    return {
+        "DistributionId": [distribution_id],
+        "Region": ["Global"],
+    }
+
+
+def cw_metric(
+    *,
+    ref_id: str,
+    query_id: str,
+    metric_name: str,
+    statistic: str,
+    distribution_id: str,
+    label: str | None = None,
+    hide: bool = False,
+    period: str = "",
+) -> dict:
+    """Builder-mode CloudWatch Metrics query against shared DS cloudwatch-platform."""
+    target: dict = {
+        "refId": ref_id,
+        "datasource": CW_DS,
+        "queryMode": "Metrics",
+        "metricQueryType": 0,  # Search
+        "metricEditorMode": 0,  # Builder
+        "id": query_id,
+        "namespace": "AWS/CloudFront",
+        "metricName": metric_name,
+        "dimensions": cw_cf_dimensions(distribution_id),
+        "statistic": statistic,
+        "region": CW_CF_REGION,
+        "accountId": CW_ACCOUNT_ID,
+        "period": period,
+        "matchExact": True,
+    }
+    if label is not None:
+        target["label"] = label
+    if hide:
+        target["hide"] = True
+    return target
+
+
+def cw_math(
+    *,
+    ref_id: str,
+    expression: str,
+    label: str,
+    query_id: str = "",
+) -> dict:
+    """Metric Math expression (Code editor) on the shared CloudWatch DS."""
+    return {
+        "refId": ref_id,
+        "datasource": CW_DS,
+        "queryMode": "Metrics",
+        "metricQueryType": 0,
+        "metricEditorMode": 1,  # Code
+        "id": query_id or ref_id.lower(),
+        "expression": expression,
+        "label": label,
+        "region": "default",
+        "namespace": "",
+        "metricName": "",
+        "dimensions": {},
+        "statistic": "Average",
+        "period": "",
+        "matchExact": True,
+    }
 
 
 def ts_field(unit: str = "short", *, bars: bool = False) -> dict:
@@ -217,6 +304,7 @@ def cf_graphql(
     sum_fields: list[str] | None = None,
     *,
     ratio_fields: list[str] | None = None,
+    quantile_fields: list[str] | None = None,
     limit: int = 2000,
     fmt: str = "timeseries",
     eyeball: bool = False,
@@ -233,6 +321,10 @@ def cf_graphql(
     if ratio_fields:
         inner = "\n".join(f"          {f}" for f in ratio_fields)
         ratio_block = f"\n        ratio {{\n{inner}\n        }}"
+    quantile_block = ""
+    if quantile_fields:
+        inner = "\n".join(f"          {f}" for f in quantile_fields)
+        quantile_block = f"\n        quantiles {{\n{inner}\n        }}"
     eyeball_line = '          requestSource: "eyeball"\n' if eyeball else ""
     data = (
         "query {\n"
@@ -252,7 +344,8 @@ def cf_graphql(
         "        count"
         f"{sum_block}"
         f"{avg_block}"
-        f"{ratio_block}\n"
+        f"{ratio_block}"
+        f"{quantile_block}\n"
         f"        dimensions {{ {dim} }}\n"
         "      }\n"
         "    }\n"
@@ -338,7 +431,8 @@ def error_pct_field(*, ratio: bool) -> dict:
     """Y-axis 0–100% for error-rate bars.
 
     ratio=True: CF ``ratio.status4xx`` / ``status5xx`` (0–1) → unit percentunit.
-    ratio=False: CloudWatch ``*_error_rate_average`` (already 0–100) → unit percent.
+    ratio=False: CloudWatch ``4xxErrorRate`` / ``5xxErrorRate`` Average (already 0–100)
+    → unit percent.
     """
     field = ts_field("percentunit" if ratio else "percent", bars=True)
     field["defaults"]["min"] = 0
@@ -349,6 +443,7 @@ def error_pct_field(*, ratio: bool) -> dict:
 
 def traffic_panel(panel_id: int, cfg: dict, win: dict, grid_pos: dict) -> dict:
     host, cf_name = cfg["host"], cfg["cf_name"]
+    dist_id = cfg["cf_distribution_id"]
     title, time_from = win["title"], win["time_from"]
     if win["source"] == "cw":
         return {
@@ -356,24 +451,31 @@ def traffic_panel(panel_id: int, cfg: dict, win: dict, grid_pos: dict) -> dict:
             "type": "timeseries",
             "title": title,
             "description": (
-                f"CloudFront request rate ({cf_name}) via CloudWatch → Prometheus "
-                "(PromQL rate → req/s). Cloudflare Adaptive Analytics on Free only "
+                f"CloudFront request rate ({cf_name} / {dist_id}) via shared live "
+                f"CloudWatch DS `{CW_DS_UID}` (Requests Sum → m1/PERIOD(m1) = req/s; "
+                f"{CW_CF_REGION}, Region=Global). Cloudflare Adaptive Analytics only "
                 "retain ~30 days, so the year window uses CloudWatch."
             ),
             "gridPos": grid_pos,
             "timeFrom": time_from,
-            "datasource": {"type": "prometheus", "uid": "${datasource}"},
+            "datasource": CW_DS,
             "fieldConfig": ts_field("reqps", bars=True),
             "options": ts_options(),
             "targets": [
-                {
-                    "refId": "A",
-                    "expr": (
-                        f'sum(rate(aws_cloudfront_requests_sum{{project="netrunner", '
-                        f'Name="{cf_name}"}}[1h]))'
-                    ),
-                    "legendFormat": "req/s",
-                }
+                cw_metric(
+                    ref_id="M1",
+                    query_id="m1",
+                    metric_name="Requests",
+                    statistic="Sum",
+                    distribution_id=dist_id,
+                    hide=True,
+                ),
+                cw_math(
+                    ref_id="A",
+                    expression="m1/PERIOD(m1)",
+                    label="req/s",
+                    query_id="a",
+                ),
             ],
         }
     dim, order_by = win["dim"], win["order_by"]
@@ -429,6 +531,7 @@ def error_series_colors() -> list[dict]:
 
 def errors_panel(panel_id: int, cfg: dict, win: dict, grid_pos: dict) -> dict:
     host, cf_name = cfg["host"], cfg["cf_name"]
+    dist_id = cfg["cf_distribution_id"]
     title, time_from = win["title"], win["time_from"]
     if win["source"] == "cw":
         return {
@@ -436,32 +539,33 @@ def errors_panel(panel_id: int, cfg: dict, win: dict, grid_pos: dict) -> dict:
             "type": "timeseries",
             "title": title,
             "description": (
-                f"CloudFront 4xx/5xx as % of requests ({cf_name}). Year window uses "
-                "CloudWatch (rates %, not request counts) because CF Free Adaptive "
-                "max span is ~30d."
+                f"CloudFront 4xx/5xx as % of requests ({cf_name} / {dist_id}). Year "
+                f"window uses shared live CloudWatch DS `{CW_DS_UID}` "
+                f"(4xxErrorRate/5xxErrorRate Average %, {CW_CF_REGION}, Region=Global) "
+                "because CF Adaptive max span is ~30d."
             ),
             "gridPos": grid_pos,
             "timeFrom": time_from,
-            "datasource": {"type": "prometheus", "uid": "${datasource}"},
+            "datasource": CW_DS,
             "fieldConfig": error_pct_field(ratio=False),
             "options": ts_options(),
             "targets": [
-                {
-                    "refId": "A",
-                    "expr": (
-                        f'avg(aws_cloudfront_4xx_error_rate_average{{project="netrunner", '
-                        f'Name="{cf_name}"}})'
-                    ),
-                    "legendFormat": "4xx %",
-                },
-                {
-                    "refId": "B",
-                    "expr": (
-                        f'avg(aws_cloudfront_5xx_error_rate_average{{project="netrunner", '
-                        f'Name="{cf_name}"}})'
-                    ),
-                    "legendFormat": "5xx %",
-                },
+                cw_metric(
+                    ref_id="A",
+                    query_id="a",
+                    metric_name="4xxErrorRate",
+                    statistic="Average",
+                    distribution_id=dist_id,
+                    label="4xx %",
+                ),
+                cw_metric(
+                    ref_id="B",
+                    query_id="b",
+                    metric_name="5xxErrorRate",
+                    statistic="Average",
+                    distribution_id=dist_id,
+                    label="5xx %",
+                ),
             ],
         }
 
@@ -498,77 +602,77 @@ def errors_panel(panel_id: int, cfg: dict, win: dict, grid_pos: dict) -> dict:
 
 
 def latency_panel(panel_id: int, cfg: dict, win: dict, grid_pos: dict) -> dict:
-    """CloudFront OriginLatency + Cloudflare originResponseDurationMs (Free has no edge TTFB)."""
-    host, cf_name = cfg["host"], cfg["cf_name"]
+    """Cloudflare Edge TTFB + origin duration (avg + P50/P95; Adaptive ≤30d)."""
+    if win["source"] != "cf":
+        raise ValueError(f"latency_panel expects Adaptive window, got {win['title']}")
+    host = cfg["host"]
     title, time_from = win["title"], win["time_from"]
-    origin_target = {
-        "refId": "A",
-        "datasource": {"type": "prometheus", "uid": "${datasource}"},
-        "expr": (
-            f'avg(aws_cloudfront_origin_latency_average{{project="netrunner", '
-            f'Name="{cf_name}"}})'
-        ),
-        "legendFormat": "CF OriginLatency",
-    }
-
-    if win["source"] == "cw":
-        return {
-            "id": panel_id,
-            "type": "timeseries",
-            "title": title,
-            "description": (
-                f"CloudFront OriginLatency ({cf_name}). Cloudflare edge TTFB is not available "
-                "on Free Adaptive Analytics; year window is CloudWatch-only."
-            ),
-            "gridPos": grid_pos,
-            "timeFrom": time_from,
-            "datasource": {"type": "prometheus", "uid": "${datasource}"},
-            "fieldConfig": ts_field("ms", bars=True),
-            "options": ts_options(),
-            "targets": [origin_target],
-        }
-
     dim, order_by = win["dim"], win["order_by"]
     return {
         "id": panel_id,
         "type": "timeseries",
         "title": title,
         "description": (
-            f"CloudFront OriginLatency ({cf_name}) and Cloudflare "
-            f"avg.originResponseDurationMs ({host}). Free plan does not expose edge TTFB."
+            f"Cloudflare Adaptive latency for {host}: Edge TTFB and origin response "
+            f"duration (avg + P50/P95) in {dim} buckets. Fixed range {time_from}; "
+            "Adaptive max span ≈ 30d (no year panel)."
         ),
         "gridPos": grid_pos,
         "timeFrom": time_from,
-        "datasource": {"type": "datasource", "uid": "-- Mixed --"},
+        "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "${infinity}"},
         "fieldConfig": ts_field("ms", bars=True),
         "options": ts_options(),
         "targets": [
-            origin_target,
-            {
-                **cf_graphql(
-                    "B",
-                    host,
-                    dim,
-                    order_by,
-                    [
-                        {
-                            "selector": f"dimensions.{dim}",
-                            "text": "Time",
-                            "type": "timestamp",
-                        },
-                        {
-                            "selector": "avg.originResponseDurationMs",
-                            "text": "CF origin duration",
-                            "type": "number",
-                        },
-                    ],
-                    avg_fields=["originResponseDurationMs"],
-                ),
-                "datasource": {
-                    "type": "yesoreyeram-infinity-datasource",
-                    "uid": "${infinity}",
-                },
-            },
+            cf_graphql(
+                "A",
+                host,
+                dim,
+                order_by,
+                [
+                    {
+                        "selector": f"dimensions.{dim}",
+                        "text": "Time",
+                        "type": "timestamp",
+                    },
+                    {
+                        "selector": "avg.edgeTimeToFirstByteMs",
+                        "text": "Edge TTFB avg",
+                        "type": "number",
+                    },
+                    {
+                        "selector": "quantiles.edgeTimeToFirstByteMsP50",
+                        "text": "Edge TTFB P50",
+                        "type": "number",
+                    },
+                    {
+                        "selector": "quantiles.edgeTimeToFirstByteMsP95",
+                        "text": "Edge TTFB P95",
+                        "type": "number",
+                    },
+                    {
+                        "selector": "avg.originResponseDurationMs",
+                        "text": "Origin duration avg",
+                        "type": "number",
+                    },
+                    {
+                        "selector": "quantiles.originResponseDurationMsP50",
+                        "text": "Origin duration P50",
+                        "type": "number",
+                    },
+                    {
+                        "selector": "quantiles.originResponseDurationMsP95",
+                        "text": "Origin duration P95",
+                        "type": "number",
+                    },
+                ],
+                avg_fields=["edgeTimeToFirstByteMs", "originResponseDurationMs"],
+                quantile_fields=[
+                    "edgeTimeToFirstByteMsP50",
+                    "edgeTimeToFirstByteMsP95",
+                    "originResponseDurationMsP50",
+                    "originResponseDurationMsP95",
+                ],
+            )
         ],
     }
 
@@ -616,14 +720,14 @@ def build_dashboard(env_key: str) -> dict:
     panels.append(
         row(
             nid(),
-            "Latency — CF OriginLatency + CF origin duration (no Free edge TTFB)",
+            "Latency — CF edge TTFB + origin duration (Adaptive ≤30d)",
             y,
         )
     )
     y += 1
-    for i, win in enumerate(WINDOWS):
+    for i, win in enumerate(LATENCY_WINDOWS):
         panels.append(latency_panel(nid(), cfg, win, metric_grid_pos(i, y)))
-    y += metric_section_height()
+    y += metric_section_height(LATENCY_WINDOWS)
 
     panels.append(row(nid(), "Synthetics — availability", y))
     y += 1
@@ -772,7 +876,7 @@ def build_dashboard(env_key: str) -> dict:
     y += metric_section_height()
 
     # --- Cloudflare (items 1–8): volume, cache/status/bots, paths/geo/firewall ---
-    # Uses dashboard time range; keep ≤ ~30d on Free Adaptive Analytics.
+    # Uses dashboard time range; keep ≤ ~30d on Adaptive Analytics.
     infinity_ds = {"type": "yesoreyeram-infinity-datasource", "uid": "${infinity}"}
 
     panels.append(row(nid(), "Cloudflare — volume", y))

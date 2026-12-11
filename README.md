@@ -17,7 +17,7 @@ This repo previously ran on Play Framework / Scala (2017). It was rebuilt as a s
 | [`scripts/csv-to-catalog-json.mjs`](scripts/csv-to-catalog-json.mjs) | Regenerate `catalog.json` from CSV |
 | [`infra/terraform/aws/`](infra/terraform/aws/) | Site module + `envs/stg` / `envs/prod` + bootstrap |
 | [`infra/terraform/cloudflare/`](infra/terraform/cloudflare/) | **DNS only** for Netrunner hosts (zone rulesets → platform `shared-edge`) |
-| [`infra/terraform/grafana/`](infra/terraform/grafana/) | App synthetics, CloudWatch, **prod+stg** dashboards, GitHub DS (Infinity + plugin → platform `shared-obs`) |
+| [`infra/terraform/grafana/`](infra/terraform/grafana/) | App synthetics, **prod+stg** dashboards, optional CloudWatch scrape, GitHub DS (Infinity + CloudWatch DS + plugin → platform `shared-obs`) |
 | [`.cursor/rules/`](.cursor/rules/) | Platform (`app-*`) + product (`netrunner-*`) Cursor rules — see [`.cursor/rules/README.md`](.cursor/rules/README.md) |
 | [`.cursor/skills/`](.cursor/skills/) | Project skills (`new-app-from-template`, `gap-against-app-template`) |
 | [`AGENTS.md`](AGENTS.md) | Definition of done for AI-assisted changes |
@@ -79,7 +79,7 @@ Never commit `.tfstate`, `terraform.tfvars`, API tokens, or AWS keys. Setup note
 
 ## Observability
 
-**Grafana Cloud Free** only: synthetics (stg + prod site checks), CloudWatch scrape, Cloudflare edge analytics (via GraphQL into Grafana), GitHub Actions panels. Do not add a second monitoring SaaS. Shared Infinity + GitHub plugin: platform `shared-obs`. Cloudflare remains DNS/edge (plus analytics pulled into Grafana)—not an APM product. Label: `project=netrunner`. Details: [`infra/terraform/grafana/README.md`](infra/terraform/grafana/README.md).
+**Grafana Cloud Free** only: synthetics (stg + prod site checks), live CloudWatch panels via shared DS `cloudwatch-platform` (optional per-app scrape still toggleable), Cloudflare edge analytics (via GraphQL into Grafana), GitHub Actions panels. Do not add a second monitoring SaaS. Shared Infinity + CloudWatch DS + GitHub plugin: platform `shared-obs`. Cloudflare remains DNS/edge (plus analytics pulled into Grafana)—not an APM product. Label: `project=netrunner`. Details: [`infra/terraform/grafana/README.md`](infra/terraform/grafana/README.md).
 
 ## Security principles
 
