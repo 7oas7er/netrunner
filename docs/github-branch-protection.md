@@ -140,3 +140,68 @@ gh api "repos/$REPO/rulesets" --jq '.[] | {id,name,enforcement}'
 ```
 
 If secret scanning / Dependabot alerts still show disabled after PUT/PATCH, stop and fix permissions (repo admin) — do not document them as enabled.
+
+## Environment deployment branch policies (Settings-only)
+
+GitHub Environments are **not** managed in Terraform. Match Block Drop: custom branch policies on deploy envs; leave `terraform` unrestricted.
+
+| Environment | Allowed branches |
+|-------------|------------------|
+| `staging` | `staging` only |
+| `production` | `main` only |
+| `terraform` | unrestricted (`deployment_branch_policy: null`) |
+
+Deploy workflows already map `staging` → `staging` env and `main` → `production` env; do not add policies that would block those paths.
+
+```bash
+REPO=7oas7er/netrunner
+
+# staging env → branch staging
+gh api --method PUT "repos/$REPO/environments/staging" --input - <<'EOF'
+{
+  "wait_timer": 0,
+  "prevent_self_review": false,
+  "reviewers": [],
+  "deployment_branch_policy": {
+    "protected_branches": false,
+    "custom_branch_policies": true
+  }
+}
+EOF
+gh api --method POST "repos/$REPO/environments/staging/deployment-branch-policies" --input - <<'EOF'
+{"name": "staging", "type": "branch"}
+EOF
+
+# production env → branch main
+gh api --method PUT "repos/$REPO/environments/production" --input - <<'EOF'
+{
+  "wait_timer": 0,
+  "prevent_self_review": false,
+  "reviewers": [],
+  "deployment_branch_policy": {
+    "protected_branches": false,
+    "custom_branch_policies": true
+  }
+}
+EOF
+gh api --method POST "repos/$REPO/environments/production/deployment-branch-policies" --input - <<'EOF'
+{"name": "main", "type": "branch"}
+EOF
+
+# terraform stays unrestricted — do not set deployment_branch_policy
+```
+
+### Verify
+
+```bash
+REPO=7oas7er/netrunner
+gh api "repos/$REPO/environments" --jq '.environments[] | {name, deployment_branch_policy}'
+# expect staging/production: protected_branches=false, custom_branch_policies=true
+# expect terraform: null
+gh api "repos/$REPO/environments/staging/deployment-branch-policies"
+# expect name=staging
+gh api "repos/$REPO/environments/production/deployment-branch-policies"
+# expect name=main
+```
+
+Needs a **repo admin** token (`admin:repo` / Environments write). Cloud Agent / Actions `GITHUB_TOKEN` typically gets **403** on PUT.

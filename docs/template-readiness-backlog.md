@@ -137,7 +137,7 @@ Work top-down. Prefer small PRs to `staging`. Check items off as you go (`[x]`).
 
 ### P2.3 — Supply-chain attestations (optional but modern)
 
-- [x] Pin Actions by SHA where not already (third-party Actions pinned; Dependabot still updates `github-actions`)
+- [x] Pin Actions by SHA where not already (first-party + third-party; pin check in Required CI; see `docs/github-actions-pinning.md`; Dependabot still updates `github-actions`)
 - [x] Dependabot covers Terraform providers (per-root lockfiles) — see `.github/dependabot.yml` + `docs/maintenance.md`
 - [ ] Consider artifact attestation for deploy tarball / Lambda zip if packaging grows
 - [ ] Skip npm provenance until you publish packages

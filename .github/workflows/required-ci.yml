@@ -3,6 +3,9 @@ name: Required CI
 # Always runs on PRs to staging/main so branch rules can require one stable check.
 # Path-filtered workflows (Deploy, Terraform plan, Dependency audit, CodeQL) still
 # enforce their own jobs when those paths change — see docs/github-branch-protection.md.
+# Public repo: GitHub-native secret scanning + CodeQL. Do NOT add gitleaks/Semgrep
+# jobs here. Private clones without GHAS: see docs/private-repo-github-floor.md
+# (clone reference; Netrunner itself stays public).
 on:
   pull_request:
     branches:
@@ -25,7 +28,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require SHA-pinned Actions
+        run: .github/scripts/check-github-action-pins.sh
 
       - name: Summarize path-filtered gates
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
