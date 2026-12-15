@@ -12,6 +12,7 @@ One AWS account, two app environments (`stg` / `prod`). Collapsing GitHub Enviro
 - Feature work merges to **`staging`** → deploys **AWS stg** only.
 - Promote by merging **`staging` → `main`** → deploys **AWS prod**.
 - GitHub Environments `staging` and `production` hold **distinct** deploy roles, buckets, and distributions. Do not point both at the same resources.
+- Deployment branch policies (Settings-only): `staging` env accepts branch `staging` only; `production` accepts `main` only; `terraform` stays unrestricted. See [`docs/github-branch-protection.md`](../github-branch-protection.md).
 
 ## Consequences
 

@@ -31,6 +31,7 @@ This repo previously ran on Play Framework / Scala (2017). It was rebuilt as a s
 - Feature work → PR into **`staging`** → deploys **AWS stg** only.
 - Promote to production by merging **`staging` → `main`** → deploys **AWS prod**.
 - GitHub Environments `staging` / `production` / `terraform` hold distinct deploy/plan roles and resources. Do not point staging and production at the same resources.
+- Deployment branch policies (Settings-only, same as Block Drop): **`staging`** env → branch `staging` only; **`production`** → branch `main` only; **`terraform`** unrestricted (`null`). Apply/verify via [`docs/github-branch-protection.md`](docs/github-branch-protection.md).
 
 | Env | Domain |
 |-----|--------|
