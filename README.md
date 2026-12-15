@@ -47,7 +47,7 @@ This repo previously ran on Play Framework / Scala (2017). It was rebuilt as a s
 | [`.github/workflows/required-ci.yml`](.github/workflows/required-ci.yml) | Always-on PR check (`Required CI`) for branch rulesets |
 | [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml) | CodeQL SAST for `netrunner/` and Actions workflows |
 
-Deploy auth is GitHub OIDC → env-specific IAM roles (no long-lived AWS keys in GitHub). Dependabot opens weekly PRs to `staging` for Actions, Playwright, and **Terraform providers** (per root). Ongoing cadence: [`docs/maintenance.md`](docs/maintenance.md). Branch rules: [`docs/github-branch-protection.md`](docs/github-branch-protection.md). Checkov: [`docs/iac-policy.md`](docs/iac-policy.md). CodeQL: [`docs/codeql.md`](docs/codeql.md). Security headers: [`docs/security-headers.md`](docs/security-headers.md).
+Deploy auth is GitHub OIDC → env-specific IAM roles (no long-lived AWS keys in GitHub). Dependabot opens weekly PRs to `staging` for Actions, Playwright, and **Terraform providers** (per root). Ongoing cadence: [`docs/maintenance.md`](docs/maintenance.md). Branch rules: [`docs/github-branch-protection.md`](docs/github-branch-protection.md). Action SHA pins: [`docs/github-actions-pinning.md`](docs/github-actions-pinning.md). Checkov: [`docs/iac-policy.md`](docs/iac-policy.md). CodeQL: [`docs/codeql.md`](docs/codeql.md). Security headers: [`docs/security-headers.md`](docs/security-headers.md).
 
 ## Terraform (local apply)
 
@@ -79,7 +79,7 @@ Never commit `.tfstate`, `terraform.tfvars`, API tokens, or AWS keys. Setup note
 
 ## Observability
 
-**Grafana Cloud Free** only: synthetics (stg + prod site checks), live CloudWatch panels via shared DS `cloudwatch-platform` (optional per-app scrape still toggleable), Cloudflare edge analytics (via GraphQL into Grafana), GitHub Actions panels. Do not add a second monitoring SaaS. Shared Infinity + CloudWatch DS + GitHub plugin: platform `shared-obs`. Cloudflare remains DNS/edge (plus analytics pulled into Grafana)—not an APM product. Label: `project=netrunner`. Details: [`infra/terraform/grafana/README.md`](infra/terraform/grafana/README.md).
+**Grafana Cloud Free** only: synthetics (stg + prod site checks), live CloudWatch panels via shared DS `cloudwatch-platform` (optional per-app scrape still toggleable), Cloudflare edge analytics (via GraphQL into Grafana), GitHub Actions panels. Do not add a second monitoring SaaS. Shared Infinity + CloudWatch DS + GitHub plugin: platform `shared-obs`. Cloudflare remains DNS/edge (plus analytics pulled into Grafana)—not an APM product. Label: `project=netrunner`. Dual-env dashboard shape: [`docs/grafana-dashboard-template.md`](docs/grafana-dashboard-template.md). Details: [`infra/terraform/grafana/README.md`](infra/terraform/grafana/README.md).
 
 ## Security principles
 

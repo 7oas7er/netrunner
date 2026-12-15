@@ -18,6 +18,8 @@ Per-app Cloud Provider **scrape** remains in code and defaults to on (`enable_cl
 | GitHub data source | Actions workflow runs / usage for deploy + terraform-plan (optional until token set) |
 | Folder + dashboards `Netrunner — Production` / `Netrunner — Staging` | Fixed-window traffic/errors/latency + synthetics + Cloudflare edge + GitHub CI |
 
+Canonical dual-env shape / locked viz: [`docs/grafana-dashboard-template.md`](../../../docs/grafana-dashboard-template.md).
+
 State key: `grafana/terraform.tfstate` in `shared-netrunner-terraform-state-bucket`.
 
 ## One-time Grafana setup
