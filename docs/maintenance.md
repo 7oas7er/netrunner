@@ -7,7 +7,7 @@ Solo + AI cadence for this template. Automation discovers updates; you merge whe
 | Source | What | Target |
 |--------|------|--------|
 | [Dependabot](../.github/dependabot.yml) | GitHub Actions, `tests/` npm, **Terraform providers** (per root lockfile) | Weekly PRs → `staging` |
-| CI | Tests, Checkov, npm audit (high+), CodeQL, terraform plan | Gates merges |
+| CI | Tests, Checkov, npm audit (high+), CodeQL, terraform plan, Action SHA pin check | Gates merges ([`github-actions-pinning.md`](github-actions-pinning.md)) |
 | Grafana | Synthetics + error views | Catches runtime/edge regressions |
 
 CI **never** runs `terraform apply` ([ADR 0003](adr/0003-local-terraform-apply.md)).

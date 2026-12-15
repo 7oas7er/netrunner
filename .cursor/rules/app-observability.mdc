@@ -15,6 +15,6 @@ alwaysApply: true
 2. **CloudWatch panels (live)** — query shared DS UID `cloudwatch-platform` on demand (do not recreate in the app). Prefer this over Prometheus `aws_*` scrape series. Optional per-app Cloud Provider scrape (`enable_cloudwatch_scrape`) may remain until paused in gitignored tfvars after dashboards migrate. Org RCP must exempt Grafana Labs `008923505280` or AssumeRole fails.
 3. **Cloudflare edge (Free)** — shared Infinity (platform) → GraphQL: `httpRequestsAdaptiveGroups`, `firewallEventsAdaptive` table. Do **not** query `firewallEventsAdaptiveGroups` on Free. App sets `cloudflare_zone_tag` only.
 4. **GitHub Actions** — plugin installed by platform; app creates per-app GitHub DS + fine-grained PAT (Actions + Metadata read).
-5. **One app dashboard** — synthetics + CloudWatch + Cloudflare + GitHub CI; publish via stack service account.
+5. **One app dashboard** — synthetics + CloudWatch + Cloudflare + GitHub CI; publish via stack service account. Dual-env shape and locked viz: [`docs/grafana-dashboard-template.md`](../../docs/grafana-dashboard-template.md).
 
 **Do** reuse `project` / `environment` labels. **Don’t** add a second observability product or commit tokens/PATs/SA keys.
